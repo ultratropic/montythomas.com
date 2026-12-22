@@ -185,6 +185,38 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    // Sound toggle for project videos with audio (marked data-sound).
+    // Turning one on mutes any other video on the page.
+    const soundVideos = document.querySelectorAll('.project-video video[data-sound]');
+    const speaker = '<path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor"/>';
+    soundVideos.forEach((v) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sound-toggle';
+        btn.innerHTML =
+            '<svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">' +
+            speaker + '<path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>' +
+            '<svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">' +
+            speaker + '<path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+        const sync = () => {
+            btn.classList.toggle('is-on', !v.muted);
+            btn.setAttribute('aria-label', v.muted ? 'Turn sound on' : 'Turn sound off');
+        };
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const turnOn = v.muted;
+            if (turnOn) {
+                soundVideos.forEach((o) => { if (o !== v) o.muted = true; });
+                if (v.ended) v.currentTime = 0;
+                v.play().catch(() => {});
+            }
+            v.muted = !turnOn;
+        });
+        v.addEventListener('volumechange', sync);
+        sync();
+        v.closest('.project-video').appendChild(btn);
+    });
+
     // Secondary project videos (data-autoplay-visible) don't download until
     // they scroll near the viewport, then play muted like the main one.
     const lazyHeroes = document.querySelectorAll('.project-video video[data-autoplay-visible]');
