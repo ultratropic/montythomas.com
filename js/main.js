@@ -213,6 +213,8 @@ document.addEventListener('DOMContentLoaded', function() {
         document.addEventListener('keydown', (e) => {
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             if (lightboxOpen) return;
+            // Arrow keys on a focused video scrub it; don't jump projects.
+            if (e.target.closest && e.target.closest('video, input, textarea')) return;
             if (e.key === 'ArrowLeft' && prevLink) {
                 window.location.href = prevLink.href;
             } else if (e.key === 'ArrowRight' && nextLink) {
