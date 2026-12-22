@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /archive
+Disallow: /reel
+
+Sitemap: https://montythomas.com/sitemap.xml

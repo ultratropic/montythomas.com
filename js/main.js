@@ -101,19 +101,36 @@ document.addEventListener('DOMContentLoaded', function() {
         const item = poster.closest('.grid-item');
         if (!item) return;
 
-        const pickTitleColor = () => {
-            if (!poster.naturalWidth) return;
+        const pickTitleColor = (img) => {
+            if (!img.naturalWidth) return;
             try {
                 const canvas = document.createElement('canvas');
                 canvas.width = 48;
                 canvas.height = 12;
                 const ctx = canvas.getContext('2d', { willReadFrequently: true });
-                // Bottom-right corner of the poster, where the title is drawn.
-                const sw = Math.max(1, Math.floor(poster.naturalWidth * 0.6));
-                const sx = poster.naturalWidth - sw;
-                const sy = Math.floor(poster.naturalHeight * 0.78);
-                const sh = Math.max(1, poster.naturalHeight - sy);
-                ctx.drawImage(poster, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+                // Sample exactly the part of the poster behind the title text:
+                // map the title's on-screen box back into image pixels,
+                // accounting for object-fit: cover cropping.
+                const title = item.querySelector('.project-title');
+                const media = poster.getBoundingClientRect();
+                const box = title.getBoundingClientRect();
+                const pad = 6;
+                const scale = Math.max(media.width / img.naturalWidth, media.height / img.naturalHeight);
+                const offX = (media.width - img.naturalWidth * scale) / 2;
+                const offY = (media.height - img.naturalHeight * scale) / 2;
+                // Right-aligned text: the box spans the full row, so measure the text run itself.
+                const range = document.createRange();
+                range.selectNodeContents(title);
+                const text = range.getBoundingClientRect();
+                const left = (text.width ? text.left : box.left) - media.left - pad;
+                const top = box.top - media.top - pad;
+                const right = (text.width ? text.right : box.right) - media.left + pad;
+                const bottom = box.bottom - media.top + pad;
+                const sx = Math.max(0, (left - offX) / scale);
+                const sy = Math.max(0, (top - offY) / scale);
+                const sw = Math.max(1, Math.min(img.naturalWidth - sx, (right - left) / scale));
+                const sh = Math.max(1, Math.min(img.naturalHeight - sy, (bottom - top) / scale));
+                ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
                 const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
                 let total = 0;
@@ -128,8 +145,15 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         };
 
-        if (poster.complete) pickTitleColor();
-        else poster.addEventListener('load', pickTitleColor, { once: true });
+        // With srcset, poster.naturalWidth is scaled for screen density rather
+        // than real pixels, so measure against a plain copy of the chosen file.
+        const measure = () => {
+            const raw = new Image();
+            raw.onload = () => pickTitleColor(raw);
+            raw.src = poster.currentSrc || poster.src;
+        };
+        if (poster.complete && poster.naturalWidth) measure();
+        else poster.addEventListener('load', measure, { once: true });
     });
 
     // Work/homepage grid: videos start paused on their poster still and only
@@ -156,10 +180,30 @@ document.addEventListener('DOMContentLoaded', function() {
     // Project page hero video: if autoplay is blocked, keep the poster visible
     // (so the user sees the still rather than nothing).
     document.querySelectorAll('.project-video video').forEach((heroVideo) => {
-        if (heroVideo.muted) {
+        if (heroVideo.muted && !heroVideo.hasAttribute('data-autoplay-visible')) {
             heroVideo.play().catch(() => {});
         }
     });
+
+    // Secondary project videos (data-autoplay-visible) don't download until
+    // they scroll near the viewport, then play muted like the main one.
+    const lazyHeroes = document.querySelectorAll('.project-video video[data-autoplay-visible]');
+    if (lazyHeroes.length) {
+        const start = (v) => { v.preload = 'auto'; v.play().catch(() => {}); };
+        if ('IntersectionObserver' in window) {
+            const io = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        start(entry.target);
+                        io.unobserve(entry.target);
+                    }
+                });
+            }, { rootMargin: '200px 0px' });
+            lazyHeroes.forEach((v) => io.observe(v));
+        } else {
+            lazyHeroes.forEach(start);
+        }
+    }
 
     // Project page keyboard nav: left/right arrows jump to prev/next project.
     const navRow = document.querySelector('.project-nav-row');
@@ -204,8 +248,16 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const show = (index) => {
             currentIndex = (index + stillImages.length) % stillImages.length;
-            lightboxImg.src = stillImages[currentIndex].src;
-            lightboxImg.alt = stillImages[currentIndex].alt;
+            // Full-resolution version when the page provides one (data-full),
+            // otherwise the grid-size image.
+            const still = stillImages[currentIndex];
+            lightboxImg.src = still.dataset.full || still.src;
+            lightboxImg.alt = still.alt;
+            // Warm the neighbours so arrowing through stays instant.
+            [currentIndex - 1, currentIndex + 1].forEach((i) => {
+                const n = stillImages[(i + stillImages.length) % stillImages.length];
+                if (n.dataset.full) new Image().src = n.dataset.full;
+            });
             counter.textContent = `${currentIndex + 1} / ${stillImages.length}`;
         };
 
