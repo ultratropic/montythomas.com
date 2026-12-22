@@ -116,7 +116,9 @@ body {
 /* Hover effects only on devices with a real pointer; on touchscreens a tap
    should go straight to the project instead of flashing the hover state. */
 @media (hover: hover) {
-    .grid-item:hover .grid-poster {
+    /* .is-playing comes from main.js once the clip has frames to show, so a
+       slow connection keeps the still up instead of flashing black. */
+    .grid-item.is-playing:hover .grid-poster {
         opacity: 0;
     }
 }
@@ -150,7 +152,8 @@ body {
        main.js samples the poster behind the title and sets the class. */
     color: #fff;
     opacity: 0.75;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    /* The wide layer keeps white type readable where it crosses a bright patch */
+    text-shadow: 0 0 2px rgba(0, 0, 0, 0.45), 0 0 10px rgba(0, 0, 0, 0.55);
     transition: opacity 0.3s ease, color 0.2s ease, text-shadow 0.2s ease;
 }
 
@@ -244,7 +247,8 @@ body {
 }
 
 .contact-photo {
-    width: 864px;
+    /* Always leaves room for the contact text beside it */
+    width: min(864px, calc(100% - 320px));
     flex-shrink: 0;
     height: auto;
     display: block;
@@ -332,6 +336,9 @@ body {
 .project-video video {
     width: 100%;
     height: auto;
+    /* Reserve the final shape so nothing jumps when the poster or video loads */
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
     display: block;
     border: none;
     outline: none;
@@ -398,12 +405,14 @@ body {
     justify-content: center;
     z-index: 1000;
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
-    transition: opacity 0.25s ease;
+    transition: opacity 0.25s ease, visibility 0.25s;
 }
 
 .lightbox-overlay.active {
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
 }
 
@@ -506,6 +515,18 @@ body {
 }
 
 /* Responsive Design */
+@media (max-width: 900px) {
+    .contact-layout {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 25px;
+    }
+
+    .contact-photo {
+        width: 100%;
+    }
+}
+
 @media (max-width: 1024px) {
     .video-grid {
         grid-template-columns: 1fr;
@@ -585,15 +606,6 @@ body {
 
     .footer-left h2 {
         font-size: 14px;
-    }
-
-    .contact-layout {
-        flex-direction: column;
-        gap: 25px;
-    }
-
-    .contact-photo {
-        width: 100%;
     }
 }
 

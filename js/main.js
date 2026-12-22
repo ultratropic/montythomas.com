@@ -4,12 +4,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (homeVideo) {
         homeVideo.addEventListener('click', function() {
-            window.location.href = 'work.html';
+            window.location.href = '/work';
         });
         homeVideo.addEventListener('keydown', function(e) {
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                window.location.href = 'work.html';
+                window.location.href = '/work';
             }
         });
 
@@ -23,8 +23,17 @@ document.addEventListener('DOMContentLoaded', function() {
             let entered = false;
             const skipToGrid = () => {
                 if (entered || !video.paused) return;
+                // Opened in a background tab: browsers hold playback until the
+                // tab is looked at, which isn't the same as blocking it.
+                if (document.hidden) {
+                    document.addEventListener('visibilitychange', () => {
+                        video.play().catch(() => {});
+                        setTimeout(skipToGrid, 1200);
+                    }, { once: true });
+                    return;
+                }
                 entered = true;
-                window.location.replace('work.html');
+                window.location.replace('/work');
             };
 
             video.addEventListener('playing', () => {
@@ -56,9 +65,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
         // If on work page, link to homepage; otherwise link to work page
         if (currentPage.includes('work')) {
-            headerLogo.href = 'index.html';
+            headerLogo.href = '/';
         } else {
-            headerLogo.href = 'work.html';
+            headerLogo.href = '/work';
         }
     }
 
@@ -169,8 +178,11 @@ document.addEventListener('DOMContentLoaded', function() {
             video.play().catch(() => {});
         });
 
+        video.addEventListener('playing', () => item.classList.add('is-playing'));
+
         item.addEventListener('mouseleave', () => {
             video.pause();
+            item.classList.remove('is-playing');
             resetTimer = setTimeout(() => {
                 video.currentTime = 0;
             }, 300);
@@ -285,7 +297,16 @@ document.addEventListener('DOMContentLoaded', function() {
             // Full-resolution version when the page provides one (data-full),
             // otherwise the grid-size image.
             const still = stillImages[currentIndex];
-            lightboxImg.src = still.dataset.full || still.src;
+            // Show the already-loaded grid image at once, then swap in the full
+            // version when it's ready (unless they've moved on by then).
+            lightboxImg.src = still.src;
+            if (still.dataset.full) {
+                const full = new Image();
+                full.src = still.dataset.full;
+                full.decode().then(() => {
+                    if (stillImages[currentIndex] === still) lightboxImg.src = full.src;
+                }).catch(() => {});
+            }
             lightboxImg.alt = still.alt;
             // Warm the neighbours so arrowing through stays instant.
             [currentIndex - 1, currentIndex + 1].forEach((i) => {
@@ -298,17 +319,43 @@ document.addEventListener('DOMContentLoaded', function() {
         const open = (index) => {
             show(index);
             overlay.classList.add('active');
+            document.documentElement.style.overflow = 'hidden';
             lightboxOpen = true;
         };
 
         const close = () => {
             overlay.classList.remove('active');
+            document.documentElement.style.overflow = '';
             lightboxOpen = false;
+            stillImages[currentIndex].focus({ preventScroll: true });
         };
 
         stillImages.forEach((img, index) => {
+            img.tabIndex = 0;
+            img.setAttribute('role', 'button');
             img.addEventListener('click', () => open(index));
+            img.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    open(index);
+                }
+            });
         });
+
+        // Swipe between stills on touchscreens.
+        let touchX = null;
+        let touchY = 0;
+        overlay.addEventListener('touchstart', (e) => {
+            touchX = e.touches.length === 1 ? e.touches[0].clientX : null;
+            touchY = e.touches[0].clientY;
+        }, { passive: true });
+        overlay.addEventListener('touchend', (e) => {
+            if (touchX === null) return;
+            const dx = e.changedTouches[0].clientX - touchX;
+            const dy = e.changedTouches[0].clientY - touchY;
+            touchX = null;
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(currentIndex + (dx < 0 ? 1 : -1));
+        }, { passive: true });
 
         closeBtn.addEventListener('click', close);
         prevBtn.addEventListener('click', () => show(currentIndex - 1));
