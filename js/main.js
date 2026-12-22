@@ -185,6 +185,24 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    // Project videos: player controls only while the pointer is over the
+    // video (browsers otherwise show them on load). Touchscreens have no hover,
+    // so the first tap brings them up. Kept on while in fullscreen.
+    document.querySelectorAll('.project-video video').forEach((v) => {
+        const box = v.closest('.project-video');
+        const inFullscreen = () => document.fullscreenElement === v || v.webkitDisplayingFullscreen;
+        if (window.matchMedia('(hover: hover)').matches) {
+            box.addEventListener('mouseenter', () => { v.controls = true; });
+            box.addEventListener('mouseleave', () => { if (!inFullscreen()) v.controls = false; });
+            document.addEventListener('fullscreenchange', () => {
+                if (!document.fullscreenElement) v.controls = box.matches(':hover');
+            });
+            v.addEventListener('webkitendfullscreen', () => { v.controls = box.matches(':hover'); });
+        } else {
+            box.addEventListener('touchstart', () => { v.controls = true; }, { once: true, passive: true });
+        }
+    });
+
     // Secondary project videos (data-autoplay-visible) don't download until
     // they scroll near the viewport, then play muted like the main one.
     const lazyHeroes = document.querySelectorAll('.project-video video[data-autoplay-visible]');
